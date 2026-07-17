@@ -1,0 +1,71 @@
+#SPDX-License-Identifier: MIT-0
+---
+- name: Installing the packages
+  ansible.builtin.apt:
+    name: "{{ item }}"
+    state: present
+    update_cache: true
+  loop:
+    - nginx
+    - unzip
+    - curl
+
+- name: stopping Nginx service
+  ansible.builtin.service:
+    name: nginx
+    state: stopped
+
+- name: lighthouse download
+  ansible.builtin.get_url:
+    url: "https://github.com/VKCOM/lighthouse/archive/refs/heads/master.zip"
+    dest: "/tmp/lighthouse.zip"
+    mode: "0755"
+
+- name: creating a target directory
+  ansible.builtin.file:
+    path: "/var/www/lighthouse"
+    state: directory
+    mode: "0755"
+    owner: root
+    group: root
+
+- name: unpacking the lighthouse
+  ansible.builtin.unarchive:
+    src: "/tmp/lighthouse.zip"
+    dest: "/var/www/lighthouse"
+    remote_src: true
+    extra_opts: ["-o"]
+
+- name: setting up access rights
+  ansible.builtin.file:
+    path: "/var/www/lighthouse"
+    state: directory
+    recurse: true
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: configuring Nginx configuration
+  ansible.builtin.template:
+    src: lighthouse.conf.j2
+    dest: "/etc/nginx/sites-available/lighthouse"
+    mode: "0644"
+    owner: root
+    group: root
+
+- name: activating the Lighthouse website
+  ansible.builtin.file:
+    src: "/etc/nginx/sites-available/lighthouse"
+    dest: "/etc/nginx/sites-enabled/lighthouse"
+    state: link
+
+- name: disabling the default site
+  ansible.builtin.file:
+    path: "/etc/nginx/sites-enabled/default"
+    state: absent
+
+- name: launching the Nginx service
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true
